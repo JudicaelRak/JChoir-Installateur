@@ -1,0 +1,23 @@
+JChoir - Licence d'utilisation / End-User License Agreement
+Copyright (c) J'Cael Rk. Tous droits reserves / All rights reserved.
+
+[ MODELE A FAIRE RELIRE ET ADAPTER AVANT LA VENTE / TEMPLATE - HAVE IT REVIEWED BEFORE SELLING ]
+
+FRANCAIS
+1. Licence. Ce logiciel vous est concede sous licence (et non vendu). L'achat de la version complete vous donne le droit de
+   l'installer et de l'utiliser sur vos propres ordinateurs, pour vos productions musicales personnelles et commerciales.
+2. Version de demonstration. La version de demonstration fonctionne pendant 14 jours a partir du premier lancement. Passe ce delai, le
+   choeur est coupe tant que la version complete n'est pas installee.
+3. Restrictions. Vous ne pouvez pas redistribuer, revendre, preter, decompiler ou modifier le logiciel, ni contourner la limite de
+   la version de demonstration.
+4. Garantie. Le logiciel est fourni "en l'etat", sans garantie d'aucune sorte. L'auteur ne peut etre tenu responsable des dommages
+   resultant de son utilisation.
+5. Propriete. Le logiciel reste la propriete de J'Cael Rk. Ce logiciel utilise le framework JUCE, sous la licence correspondante.
+
+ENGLISH
+1. License. This software is licensed, not sold. Buying the full version grants you the right to install and use it on your own
+   computers, for your personal and commercial music productions.
+2. Demo version. The demo version works for 14 days from the first launch. After that, the choir is muted until the full version is installed.
+3. Restrictions. You may not redistribute, resell, lend, reverse-engineer or modify the software, nor bypass the limits of the demo version.
+4. Warranty. The software is provided "as is", without warranty of any kind. The author is not liable for any damage arising from its use.
+5. Ownership. The software remains the property of J'Cael Rk. This software uses the JUCE framework under the corresponding license.

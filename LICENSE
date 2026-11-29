@@ -1,0 +1,13 @@
+JChoir - effet de choeur VST3
+Copyright (C) J'Cael Rk
+
+Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le modifier selon les termes
+de la GNU Affero General Public License telle que publiee par la Free Software Foundation, soit la
+version 3 de la licence, soit (a votre choix) toute version ulterieure.
+
+Ce programme est distribue dans l'espoir qu'il sera utile, mais SANS AUCUNE GARANTIE.
+
+Texte complet : https://www.gnu.org/licenses/agpl-3.0.txt
+(Ajoutez ce fichier texte ici, sous le nom LICENSE, avant de publier le depot.)
+
+JChoir utilise le framework JUCE (https://juce.com), licence AGPLv3.
