@@ -1,0 +1,97 @@
+name: Build JChoir
+
+# Produit 4 installateurs : Windows et Mac, en version normale (Full) et en version Demo de 14 jours.
+# Ils sont telechargeables en bas de la page de chaque execution (onglet Actions, rubrique "Artifacts").
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows - ${{ matrix.edition }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [Full, Demo]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version du projet
+        id: ver
+        shell: bash
+        run: echo "v=$(sed -n 's/^project(JChoir VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Chemins longs
+        run: git config --system core.longpaths true
+
+      # dossier de compilation volontairement court ("b") : evite la limite de 260 caracteres de Windows
+      - name: Configuration
+        run: cmake -S . -B b -DCMAKE_BUILD_TYPE=Release -DJCHOIR_EDITION=${{ matrix.edition }}
+
+      - name: Compilation
+        run: cmake --build b --config Release --target JChoir_VST3 --parallel
+
+      - name: Installateur (Inno Setup)
+        env:
+          JCHOIR_VERSION: ${{ steps.ver.outputs.v }}
+          JCHOIR_EDITION: ${{ matrix.edition }}
+          JCHOIR_BUILD: ${{ github.workspace }}\b\JChoir_artefacts\Release\VST3
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = Get-ChildItem "C:\Program Files (x86)\Inno Setup*\ISCC.exe", "C:\Program Files\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $iscc) { throw "ISCC.exe (Inno Setup) introuvable" }
+          & $iscc installer\windows\JChoir.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup a echoue" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JChoir-Windows-${{ matrix.edition }}
+          path: installer/Output/*.exe
+          if-no-files-found: error
+
+  macos:
+    name: macOS - ${{ matrix.edition }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [Full, Demo]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version du projet
+        id: ver
+        run: echo "v=$(sed -n 's/^project(JChoir VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)" >> "$GITHUB_OUTPUT"
+
+      # binaire universel : fonctionne sur les Mac Intel ET Apple Silicon
+      - name: Configuration
+        run: cmake -S . -B b -DCMAKE_BUILD_TYPE=Release -DJCHOIR_EDITION=${{ matrix.edition }} "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+
+      - name: Compilation VST3
+        run: cmake --build b --config Release --target JChoir_VST3 --parallel 4
+
+      - name: Compilation Audio Unit (pour Logic Pro)
+        continue-on-error: true
+        run: cmake --build b --config Release --target JChoir_AU --parallel 4
+
+      - name: Installateur (.pkg)
+        env:
+          JCHOIR_VERSION: ${{ steps.ver.outputs.v }}
+          JCHOIR_EDITION: ${{ matrix.edition }}
+          # facultatif : signature et notarisation Apple (voir installer/README_INSTALLATEURS.md)
+          MACOS_CERT_APP_P12: ${{ secrets.MACOS_CERT_APP_P12 }}
+          MACOS_CERT_INSTALLER_P12: ${{ secrets.MACOS_CERT_INSTALLER_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: bash installer/macos/build_pkg.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JChoir-macOS-${{ matrix.edition }}
+          path: installer/Output/*.pkg
+          if-no-files-found: error
