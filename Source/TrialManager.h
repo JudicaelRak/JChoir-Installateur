@@ -1,54 +1,59 @@
-// JChoir - lecture / ecriture des fichiers de l'essai (edition Demo). Jamais appele depuis le fil audio.
+// JChoir - gestion de l'essai gratuit de 14 jours, 100 % hors ligne.
+// Les informations sont chiffrees avec juce::BlowFish et stockees dans un fichier
+// persistant du dossier commun (il survit a la desinstallation du plugin).
 #pragma once
-#include <juce_audio_utils/juce_audio_utils.h>
-#include "DSP/Trial.h"
+#include <juce_core/juce_core.h>
+#include <juce_cryptography/juce_cryptography.h>
+#include <atomic>
 
 class TrialManager
 {
 public:
-    // lit les enregistrements, calcule l'etat de l'essai puis les reecrit
-    void refresh()
-    {
-        const auto files = recordFiles();
-        std::vector<jchoir::TrialRecord> recs;
-        bool existed = false;
-        for (const auto& f : files)
-            if (f.existsAsFile())
-            {
-                existed = true;
-                recs.push_back (jchoir::parseRecord (f.loadFileAsString().trim().toStdString()));
-            }
+    TrialManager() { refresh(); }
 
-        const auto now = (std::int64_t) (juce::Time::currentTimeMillis() / 1000);
-        const auto st = jchoir::evaluateTrial (recs, existed, now);
-        if (! st.tampered)
-        {
-            const juce::String text (jchoir::formatRecord (st.first, st.last).c_str());
-            for (const auto& f : files)
-            {
-                f.getParentDirectory().createDirectory();
-                f.replaceWithText (text);
-            }
-        }
-        daysLeftValue.store (st.daysLeft);
-        expiredValue.store (st.expired);
+    // Relit (ou cree) le fichier d'essai, verifie le Machine ID et l'horloge.
+    // Toujours appele depuis le fil principal, jamais depuis le fil audio.
+    void refresh();
+
+    bool isValid() const noexcept       { return validValue.load (std::memory_order_acquire); }
+    bool expired() const noexcept       { return ! isValid(); }
+    bool tampered() const noexcept      { return tamperedValue.load (std::memory_order_acquire); }
+    int  daysLeft() const noexcept      { return daysLeftValue.load (std::memory_order_acquire); }
+
+    juce::String getUserName() const
+    {
+        const juce::ScopedLock sl (lock);
+        return userNameValue;
     }
 
-    int  daysLeft() const { return daysLeftValue.load(); }
-    bool expired() const  { return expiredValue.load(); }
+    juce::String getDeviceID() const
+    {
+        const juce::ScopedLock sl (lock);
+        return deviceIDValue;
+    }
+
+    static constexpr int kTrialDays = 14;
 
 private:
-    static std::array<juce::File, 2> recordFiles()
+    struct StoredRecord
     {
-        auto user = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
-        auto common = juce::File::getSpecialLocation (juce::File::commonApplicationDataDirectory);
-       #if JUCE_MAC
-        user = user.getChildFile ("Application Support");
-        common = common.getChildFile ("Application Support");
-       #endif
-        return { user.getChildFile ("JChoir").getChildFile ("trial.dat"), common.getChildFile ("JChoir").getChildFile ("license-cache.dat") };
-    }
+        juce::String deviceID, userName;
+        juce::int64 first = 0, last = 0;
+    };
 
-    std::atomic<int> daysLeftValue { jchoir::kTrialDays };
-    std::atomic<bool> expiredValue { false };
+    static constexpr juce::int64 kDayMs = 24LL * 60LL * 60LL * 1000LL;
+    static constexpr juce::int64 kTrialMs = (juce::int64) kTrialDays * kDayMs;
+    static constexpr juce::int64 kClockToleranceMs = kDayMs;   // tolerance pour les changements d'heure / fuseau
+
+    static juce::String currentDeviceID();
+    static juce::String currentUserName();
+    static juce::String keyFor (const juce::String& deviceID);
+    static bool readRecord (const juce::File& file, const juce::String& deviceID, StoredRecord& result);
+    static bool writeRecord (const StoredRecord& record);
+
+    mutable juce::CriticalSection lock;
+    juce::String userNameValue, deviceIDValue;
+    std::atomic<bool> validValue { true };
+    std::atomic<bool> tamperedValue { false };
+    std::atomic<int> daysLeftValue { kTrialDays };
 };
