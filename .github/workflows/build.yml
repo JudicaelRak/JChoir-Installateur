@@ -1,6 +1,7 @@
 name: Build JChoir
 
-# Produit 4 installateurs : Windows et Mac, en version normale (Full) et en version Demo de 14 jours.
+# Produit 2 installateurs (Windows et macOS). Chaque version contient l'essai
+# gratuit de 14 jours et l'activation perpetuelle 100 % hors ligne.
 # Ils sont telechargeables en bas de la page de chaque execution (onglet Actions, rubrique "Artifacts").
 
 on:
@@ -10,12 +11,8 @@ on:
 
 jobs:
   windows:
-    name: Windows - ${{ matrix.edition }}
+    name: Windows
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        edition: [Full, Demo]
     steps:
       - uses: actions/checkout@v4
 
@@ -29,15 +26,17 @@ jobs:
 
       # dossier de compilation volontairement court ("b") : evite la limite de 260 caracteres de Windows
       - name: Configuration
-        run: cmake -S . -B b -DCMAKE_BUILD_TYPE=Release -DJCHOIR_EDITION=${{ matrix.edition }}
+        run: cmake -S . -B b -DCMAKE_BUILD_TYPE=Release
 
       - name: Compilation
         run: cmake --build b --config Release --target JChoir_VST3 --parallel
 
+      - name: Compilation KeyGenTool
+        run: cmake --build b --config Release --target KeyGenTool --parallel
+
       - name: Installateur (Inno Setup)
         env:
           JCHOIR_VERSION: ${{ steps.ver.outputs.v }}
-          JCHOIR_EDITION: ${{ matrix.edition }}
           JCHOIR_BUILD: ${{ github.workspace }}\b\JChoir_artefacts\Release\VST3
         run: |
           choco install innosetup -y --no-progress
@@ -48,17 +47,20 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: JChoir-Windows-${{ matrix.edition }}
+          name: JChoir-Windows
           path: installer/Output/*.exe
           if-no-files-found: error
 
+      - name: Outil KeyGenTool (Windows)
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeyGenTool-Windows
+          path: b/KeyGenTool_artefacts/Release/KeyGenTool.exe
+          if-no-files-found: error
+
   macos:
-    name: macOS - ${{ matrix.edition }}
+    name: macOS
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        edition: [Full, Demo]
     steps:
       - uses: actions/checkout@v4
 
@@ -68,7 +70,7 @@ jobs:
 
       # binaire universel : fonctionne sur les Mac Intel ET Apple Silicon
       - name: Configuration
-        run: cmake -S . -B b -DCMAKE_BUILD_TYPE=Release -DJCHOIR_EDITION=${{ matrix.edition }} "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+        run: cmake -S . -B b -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
 
       - name: Compilation VST3
         run: cmake --build b --config Release --target JChoir_VST3 --parallel 4
@@ -77,10 +79,12 @@ jobs:
         continue-on-error: true
         run: cmake --build b --config Release --target JChoir_AU --parallel 4
 
+      - name: Compilation KeyGenTool
+        run: cmake --build b --config Release --target KeyGenTool --parallel 4
+
       - name: Installateur (.pkg)
         env:
           JCHOIR_VERSION: ${{ steps.ver.outputs.v }}
-          JCHOIR_EDITION: ${{ matrix.edition }}
           # facultatif : signature et notarisation Apple (voir installer/README_INSTALLATEURS.md)
           MACOS_CERT_APP_P12: ${{ secrets.MACOS_CERT_APP_P12 }}
           MACOS_CERT_INSTALLER_P12: ${{ secrets.MACOS_CERT_INSTALLER_P12 }}
@@ -92,6 +96,18 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: JChoir-macOS-${{ matrix.edition }}
+          name: JChoir-macOS
           path: installer/Output/*.pkg
+          if-no-files-found: error
+
+      - name: Archive KeyGenTool (macOS)
+        run: |
+          mkdir -p installer/Output
+          ditto -c -k --keepParent b/KeyGenTool_artefacts/Release/KeyGenTool.app installer/Output/KeyGenTool-macOS.zip
+
+      - name: Outil KeyGenTool (macOS)
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeyGenTool-macOS
+          path: installer/Output/KeyGenTool-macOS.zip
           if-no-files-found: error
